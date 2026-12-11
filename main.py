@@ -29,14 +29,11 @@ def get_int_value_default(_config: dict, _key, default):
 
 # 获取当前时间对应的最大和最小步数
 def get_min_max_by_time(hour=None, minute=None):
-    if hour is None:
-        hour = time_bj.hour
-    if minute is None:
-        minute = time_bj.minute
-    time_rate = min((hour * 60 + minute) / (22 * 60), 1)
-    min_step = get_int_value_default(config, 'MIN_STEP', 18000)
-    max_step = get_int_value_default(config, 'MAX_STEP', 25000)
-    return int(time_rate * min_step), int(time_rate * max_step)
+    # 固定目标步数，不再按执行时刻缩放：
+    # GitHub 的定时任务经常延迟几个小时，按时间缩放会把结果放大/缩小成错误的数
+    min_step = get_int_value_default(config, 'MIN_STEP', 24500)
+    max_step = get_int_value_default(config, 'MAX_STEP', 25500)
+    return min_step, max_step
 
 
 # 虚拟ip地址
@@ -348,6 +345,10 @@ if __name__ == "__main__":
     if users is None or passwords is None:
         print("未正确配置账号密码，无法执行")
         exit(1)
+    # 北京时间凌晨不执行：跑在 0-6 点会把当天的步数写成一个极小的值
+    if os.environ.get('SKIP_NIGHT', '1') == '1' and get_beijing_time().hour < 7:
+        print('北京时间 %s，处于凌晨静默时段，本次跳过' % format_now())
+        exit(0)
     min_step, max_step = get_min_max_by_time()
     use_concurrent = config.get('USE_CONCURRENT')
     if use_concurrent is not None and use_concurrent == 'True':
